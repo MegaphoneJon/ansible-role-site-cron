@@ -10,7 +10,15 @@
     minute: "{{ site_number|int % 60 }}"
     name: "check_git for {{bare_url}}"
     job: "/usr/lib/nagios/plugins/check_git -s -d {{ gitroot }} -n {{ bare_url }} -l /var/log/git/{{ bare_url }}.log"
+  # git status updates .git/index, so this belongs to whoever owns the repo.
+  become_user: "{{ deploy_user }}"
+
+- name: Remove the check_git cron job from the PHP user's crontab
+  cron:
+    name: "check_git for {{bare_url}}"
+    state: absent
   become_user: "{{ run_as_user }}"
+  when: deploy_user != run_as_user
 
 - name: Create /var/log/git
   file:
@@ -23,8 +31,8 @@
     path: "/var/log/git/{{ bare_url }}.log"
     state: touch
     mode: 0644
-    owner: "{{ run_as_user }}"
-    group: "{{ run_as_user }}"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
 
 - name: wp-cron
   cron:
